@@ -1,6 +1,9 @@
 package client
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Portal represents a Media Shuttle portal.
 type Portal struct {
@@ -14,7 +17,9 @@ type Portal struct {
 	LinkAuth       *LinkAuth       `json:"linkAuthentication,omitempty"`
 	NotifyMembers  *bool           `json:"notifyMembers,omitempty"`
 	ContactForm    *ContactForm    `json:"contactForm,omitempty"`
-	SAMLHomeFolder string          `json:"samlHomeFolder,omitempty"`
+
+	SAMLHomeFolder           string `json:"samlHomeFolder,omitempty"`
+	RestrictedSAMLHomeFolder string `json:"restrictedSamlHomeFolder,omitempty"`
 }
 
 // Authentication holds portal auth settings.
@@ -44,7 +49,9 @@ type UpdatePortal struct {
 	LinkAuth       *LinkAuth       `json:"linkAuthentication,omitempty"`
 	NotifyMembers  *bool           `json:"notifyMembers,omitempty"`
 	ContactForm    *ContactForm    `json:"contactForm,omitempty"`
-	SAMLHomeFolder string          `json:"samlHomeFolder,omitempty"`
+
+	SAMLHomeFolder           string `json:"samlHomeFolder,omitempty"`
+	RestrictedSAMLHomeFolder string `json:"restrictedSamlHomeFolder,omitempty"`
 }
 
 // PortalList is the response from listing portals.
@@ -54,9 +61,11 @@ type PortalList struct {
 
 // PortalMember represents a user on a portal.
 type PortalMember struct {
-	Email     string             `json:"email"`
-	Role      string             `json:"role,omitempty"`
-	ExpiresOn string             `json:"expiresOn,omitempty"`
+	Email string `json:"email"`
+	Role  string `json:"role,omitempty"`
+
+	// ExpiresOn is a JSON date-time string, or null to clear it.
+	ExpiresOn json.RawMessage    `json:"expiresOn,omitempty"`
 	Perms     *PortalPermissions `json:"portalPermissions,omitempty"`
 }
 
@@ -73,13 +82,24 @@ type PortalPermissions struct {
 
 // PortalFolder is a folder on a share portal.
 type PortalFolder struct {
-	Path string `json:"path,omitempty"`
+	Path                string `json:"path,omitempty"`
+	UserHome            *bool  `json:"userHome,omitempty"`
+	CanUpload           *bool  `json:"canUpload,omitempty"`
+	CanDownload         *bool  `json:"canDownload,omitempty"`
+	CanDoFileOperations *bool  `json:"canDoFileOperations,omitempty"`
 }
 
 // PortalMemberResponse is the response from listing portal members.
 type PortalMemberResponse struct {
 	Items []PortalMemberListItem `json:"items"`
-	Error *APIError              `json:"error,omitempty"`
+	Error *PortalMemberError     `json:"error,omitempty"`
+}
+
+// PortalMemberError is the error body returned when listing members.
+type PortalMemberError struct {
+	StatusCode int    `json:"statuscode,omitempty"`
+	Error      string `json:"error,omitempty"`
+	Message    string `json:"message,omitempty"`
 }
 
 // PortalMemberListItem is a summary of a portal member.
@@ -164,4 +184,101 @@ type APIError struct {
 	StatusCode int    `json:"statusCode,omitempty"`
 	Error      string `json:"error,omitempty"`
 	Message    string `json:"message,omitempty"`
+}
+
+// NewStorage is the request body for creating JSON-based storage.
+type NewStorage struct {
+	Type          string         `json:"type"`
+	Relays        []string       `json:"relays,omitempty"`
+	Configuration map[string]any `json:"configuration,omitempty"`
+}
+
+// NewGCSStorage is the multipart body for a gcs storage location.
+type NewGCSStorage struct {
+	Bucket          string
+	CredentialsJSON string
+	Relays          []string
+}
+
+// Package is a file package on a portal.
+type Package struct {
+	ID        string         `json:"id,omitempty"`
+	PortalID  string         `json:"portalId,omitempty"`
+	CreatedOn string         `json:"createdOn,omitempty"`
+	Metadata  map[string]any `json:"metadata,omitempty"`
+}
+
+// CreatePackage is the request body for creating a package.
+type CreatePackage struct {
+	Password string `json:"password,omitempty"`
+}
+
+// PackageFile is a file within a package.
+type PackageFile struct {
+	Path        string `json:"path"`
+	IsDirectory bool   `json:"isDirectory,omitempty"`
+	Size        int64  `json:"size,omitempty"`
+}
+
+// PackageFileSet wraps a list of package files.
+type PackageFileSet struct {
+	Files []PackageFile `json:"files"`
+}
+
+// PackageEvent is one entry in a package's transfer log.
+type PackageEvent struct {
+	Action    string `json:"action,omitempty"`
+	Details   string `json:"details,omitempty"`
+	EventType string `json:"eventType,omitempty"`
+	Date      string `json:"date,omitempty"`
+}
+
+// PackageEventList is the response from listing package events.
+type PackageEventList struct {
+	Items []PackageEvent `json:"items"`
+}
+
+// TokenUser is the user a package token is issued to.
+type TokenUser struct {
+	Email string `json:"email"`
+}
+
+// TokenNotification describes a webhook for token events.
+type TokenNotification struct {
+	Type string `json:"type,omitempty"`
+	URL  string `json:"url,omitempty"`
+}
+
+// PackageTokenRequest is the request body for creating a token.
+type PackageTokenRequest struct {
+	User            *TokenUser          `json:"user,omitempty"`
+	Grants          []string            `json:"grants"`
+	ExpiresOn       string              `json:"expiresOn,omitempty"`
+	DestinationPath string              `json:"destinationPath,omitempty"`
+	Notifications   []TokenNotification `json:"notifications,omitempty"`
+	IsReusable      *bool               `json:"isReusable,omitempty"`
+}
+
+// PackageTokenResponse is a transfer link issued for a package.
+type PackageTokenResponse struct {
+	ID              string              `json:"id,omitempty"`
+	URL             string              `json:"url,omitempty"`
+	CreatedOn       string              `json:"createdOn,omitempty"`
+	ExpiresOn       string              `json:"expiresOn,omitempty"`
+	User            *TokenUser          `json:"user,omitempty"`
+	Grants          []string            `json:"grants,omitempty"`
+	DestinationPath string              `json:"destinationPath,omitempty"`
+	Notifications   []TokenNotification `json:"notifications,omitempty"`
+}
+
+// SubscriptionDetails holds subscription webhook settings.
+type SubscriptionDetails struct {
+	URL string `json:"url"`
+}
+
+// PortalSubscription is a portal event subscription.
+type PortalSubscription struct {
+	ID      string              `json:"id,omitempty"`
+	Type    string              `json:"type,omitempty"`
+	Details SubscriptionDetails `json:"details"`
 }

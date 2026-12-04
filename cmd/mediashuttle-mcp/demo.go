@@ -70,7 +70,13 @@ func RunDemo(c *client.Client) {
 		fmt.Println("    create_portal, update_portal,")
 		fmt.Println("    add_portal_user, update_portal_user,")
 		fmt.Println("    remove_portal_user, get_portal_user,")
-		fmt.Println("    assign_portal_storage")
+		fmt.Println("    assign_portal_storage, create_storage,")
+		fmt.Println("    create_package, add_package_files,")
+		fmt.Println("    create_package_token,")
+		fmt.Println("    create_portal_subscription,")
+		fmt.Println("    delete_portal_subscription")
+		fmt.Println("• Package and subscription reads are skipped")
+		fmt.Println("  because they need an existing ID.")
 		fmt.Println()
 	}
 
@@ -80,7 +86,7 @@ func RunDemo(c *client.Client) {
 
 	fmt.Println("• Tool: list_storage")
 	fmt.Println("  GET /storage")
-	storageList, err := c.ListStorage()
+	storageList, err := c.ListStorage("")
 	if err != nil {
 		fmt.Println("  " + err.Error())
 	}

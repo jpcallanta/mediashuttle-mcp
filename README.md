@@ -8,13 +8,13 @@ MCP server for managing Signiant Media Shuttle via an AI agent.
                     ┌── stdio ──→  mediashuttle-mcp (stdio)
                     │                |
 AI Agent /          │           internal/server
-MCP Client ─────────┤                |  (13 MCP Tools)
+MCP Client ─────────┤                |  (23 MCP Tools)
                     │            internal/client
                     │                |  (HTTP REST)
                     └── HTTP ──→  mediashuttle-mcp serve
                          |     (Streamable HTTP, port 8080)
                      internal/server
-                         |  (13 MCP Tools)
+                         |  (23 MCP Tools)
                      internal/client
                          |  (HTTP REST)
                   https://api.mediashuttle.com/v1
@@ -96,23 +96,83 @@ See `Dockerfile` and `docker-compose.yml` in the project root.
 
 ## MCP Tools
 
-| Category       | Tool                   | Description                     |
-|----------------|------------------------|---------------------------------|
-| **Portals**    | `list_portals`         | List all portals                |
-|                | `create_portal`        | Create a portal                 |
-|                | `update_portal`        | Update a portal                 |
-| **Portal
-Users**    | `list_portal_users`    | List users in a portal          |
-|                | `get_portal_user`      | Get a portal user by email      |
-|                | `add_portal_user`      | Add a user to a portal          |
-|                | `update_portal_user`   | Update a portal user            |
-|                | `remove_portal_user`   | Remove a user from a portal     |
-| **Portal
-Storage** | `list_portal_storage`  | List storage assigned to portal |
-|                | `assign_portal_storage`| Assign storage to a portal      |
-| **Storage**    | `list_storage`         | List all storage nodes          |
-|                | `get_storage`          | Get storage details             |
-| **Transfers**  | `list_transfers`       | List active transfers           |
+| Category           | Tool                         | Description              |
+|--------------------|------------------------------|--------------------------|
+| **Portals**        | `list_portals`               | List all portals         |
+|                    | `create_portal`              | Create a portal          |
+|                    | `update_portal`              | Update a portal          |
+| **Portal Users**   | `list_portal_users`          | List users in a portal   |
+|                    | `get_portal_user`            | Get a portal user        |
+|                    | `add_portal_user`            | Add a user to a portal   |
+|                    | `update_portal_user`         | Update a portal user     |
+|                    | `remove_portal_user`         | Remove a portal user     |
+| **Portal Storage** | `list_portal_storage`        | List portal storage      |
+|                    | `assign_portal_storage`      | Assign storage           |
+| **Storage**        | `list_storage`               | List all storage nodes   |
+|                    | `create_storage`             | Create storage location  |
+|                    | `get_storage`                | Get storage details      |
+| **Packages**       | `create_package`             | Create an empty package  |
+|                    | `get_package`                | Get package details      |
+|                    | `list_package_files`         | List files in a package  |
+|                    | `add_package_files`          | Add files to a package   |
+|                    | `list_package_events`        | List package events      |
+|                    | `create_package_token`       | Create a transfer link   |
+| **Subscriptions**  | `create_portal_subscription` | Subscribe to events      |
+|                    | `list_portal_subscriptions`  | List subscriptions       |
+|                    | `delete_portal_subscription` | Delete a subscription    |
+| **Transfers**      | `list_transfers`             | List active transfers    |
+
+
+### Portal user options
+
+`add_portal_user` and `update_portal_user` accept:
+
+- `role`: `Member` or `Ops`
+- `expires_on`: ISO 8601 date-time. On update, omit it to keep the
+  current expiry, or pass an empty string/`null` to clear it.
+- `can_send_to_member`, `can_send_to_non_member`, `can_receive`,
+  `can_send_from_share`, `can_deliver_automatically`, `can_submit`:
+  boolean permissions; pass `false` explicitly to revoke.
+- `folders` (share portals): array of
+  `{ "path", "user_home", "can_upload", "can_download",
+  "can_do_file_operations" }`. Exactly one folder must set
+  `user_home` to `true`.
+
+`remove_portal_user` returns the removed member record when the API
+provides one.
+
+### Portal options
+
+`create_portal` and `update_portal` accept `contact_form_url`,
+`contact_form_width`, `contact_form_height`, `saml_home_folder`, and
+`restricted_saml_home_folder`. On update, an empty
+`contact_form_url` or a width/height of `0` resets that setting.
+
+### Storage options
+
+`create_storage` accepts a `type` of `local`, `s3`, `azure`,
+`s3compatible`, or `gcs`, plus optional `relays`. For the JSON-based
+types, pass a type-specific `configuration` object (for example
+`bucket` and `roleARN` for `s3`). For `gcs`, pass `bucket` and
+`credentials_json` (the service account key) instead.
+
+### Packages and transfer links
+
+A System-to-Person transfer uses three calls:
+
+1. `create_package` creates an empty package on the portal.
+2. `add_package_files` adds the file list to the package.
+3. `create_package_token` returns a transfer link for an `upload` or
+   `download` grant.
+
+`get_package`, `list_package_files`, and `list_package_events`
+inspect a package afterwards.
+
+### Subscriptions
+
+`create_portal_subscription` registers a webhook URL for portal
+events. `list_portal_subscriptions` shows the current webhooks and
+`delete_portal_subscription` removes one by ID.
 
 ## Client Setup
 

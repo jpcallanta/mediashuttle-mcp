@@ -74,6 +74,9 @@ func TestAddPortalUserTool_Definition(t *testing.T) {
 			tool.Name,
 		)
 	}
+	if _, ok := tool.InputSchema.Properties["folders"]; !ok {
+		t.Error("want folders property")
+	}
 }
 
 func TestUpdatePortalUserTool_Definition(t *testing.T) {
@@ -82,6 +85,41 @@ func TestUpdatePortalUserTool_Definition(t *testing.T) {
 		t.Errorf("want 'update_portal_user', got %q",
 			tool.Name,
 		)
+	}
+	if _, ok := tool.InputSchema.Properties["folders"]; !ok {
+		t.Error("want folders property")
+	}
+}
+
+func TestPortalFoldersOption_ItemsSchema(t *testing.T) {
+	tool := mcp.NewTool("t", portalFoldersOption())
+	prop, ok := tool.InputSchema.Properties["folders"]
+	if !ok {
+		t.Fatal("want folders property")
+	}
+
+	schema, ok := prop.(map[string]any)
+	if !ok {
+		t.Fatalf("want object schema, got %T", prop)
+	}
+
+	items, ok := schema["items"].(map[string]any)
+	if !ok {
+		t.Fatal("want items schema")
+	}
+
+	props, ok := items["properties"].(map[string]any)
+	if !ok {
+		t.Fatal("want items properties")
+	}
+
+	for _, name := range []string{
+		"path", "user_home", "can_upload",
+		"can_download", "can_do_file_operations",
+	} {
+		if _, ok := props[name]; !ok {
+			t.Errorf("want %s property", name)
+		}
 	}
 }
 
@@ -154,7 +192,17 @@ func TestAllToolsRegistered(t *testing.T) {
 		"list_portal_storage",
 		"assign_portal_storage",
 		"list_storage",
+		"create_storage",
 		"get_storage",
+		"create_package",
+		"get_package",
+		"list_package_files",
+		"add_package_files",
+		"list_package_events",
+		"create_package_token",
+		"create_portal_subscription",
+		"list_portal_subscriptions",
+		"delete_portal_subscription",
 		"list_transfers",
 	}
 
@@ -173,7 +221,20 @@ func TestAllToolsRegistered(t *testing.T) {
 		{"list_portal_storage", listPortalStorageTool},
 		{"assign_portal_storage", assignPortalStorageTool},
 		{"list_storage", listStorageTool},
+		{"create_storage", createStorageTool},
 		{"get_storage", getStorageTool},
+		{"create_package", createPackageTool},
+		{"get_package", getPackageTool},
+		{"list_package_files", listPackageFilesTool},
+		{"add_package_files", addPackageFilesTool},
+		{"list_package_events", listPackageEventsTool},
+		{"create_package_token", createPackageTokenTool},
+		{"create_portal_subscription",
+			createPortalSubscriptionTool},
+		{"list_portal_subscriptions",
+			listPortalSubscriptionsTool},
+		{"delete_portal_subscription",
+			deletePortalSubscriptionTool},
 		{"list_transfers", listTransfersTool},
 	}
 
@@ -389,5 +450,206 @@ func TestJSONSerializationRoundTrip(t *testing.T) {
 		t.Errorf("want Count %d, got %d",
 			original.Count, decoded.Count,
 		)
+	}
+}
+
+func TestListStorageTool_InstallationKeyProperty(t *testing.T) {
+	tool := listStorageTool()
+
+	_, ok := tool.InputSchema.Properties["installation_key"]
+
+	if !ok {
+		t.Error("want installation_key property")
+	}
+}
+
+func TestCreateStorageTool_Definition(t *testing.T) {
+	tool := createStorageTool()
+
+	if tool.Name != "create_storage" {
+		t.Errorf("want 'create_storage', got %q", tool.Name)
+	}
+
+	for _, name := range []string{
+		"type", "relays", "configuration",
+		"bucket", "credentials_json",
+	} {
+		if _, ok := tool.InputSchema.Properties[name]; !ok {
+			t.Errorf("want %s property", name)
+		}
+	}
+}
+
+func TestCreateStorageHandler_MissingType(t *testing.T) {
+	handler := createStorageHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing type")
+	}
+}
+
+func TestCreateStorageHandler_GCSMissingFields(t *testing.T) {
+	handler := createStorageHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{"type": "gcs"}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing gcs fields")
+	}
+}
+
+func TestCreatePackageHandler_MissingPortalID(t *testing.T) {
+	handler := createPackageHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing portal_id")
+	}
+}
+
+func TestGetPackageHandler_MissingFields(t *testing.T) {
+	handler := getPackageHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing fields")
+	}
+}
+
+func TestAddPackageFilesHandler_MissingFiles(t *testing.T) {
+	handler := addPackageFilesHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{
+		"portal_id":  "p1",
+		"package_id": "pkg1",
+	}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing files")
+	}
+}
+
+func TestCreatePackageTokenHandler_MissingGrants(t *testing.T) {
+	handler := createPackageTokenHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{
+		"portal_id":  "p1",
+		"package_id": "pkg1",
+	}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing grants")
+	}
+}
+
+func TestCreatePortalSubscriptionHandler_MissingURL(t *testing.T) {
+	handler := createPortalSubscriptionHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{"portal_id": "p1"}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing url")
+	}
+}
+
+func TestListPortalSubscriptionsHandler_MissingID(t *testing.T) {
+	handler := listPortalSubscriptionsHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing portal_id")
+	}
+}
+
+func TestDeletePortalSubscriptionHandler_MissingFields(
+	t *testing.T,
+) {
+	handler := deletePortalSubscriptionHandler(nil)
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{}
+
+	result, err := handler(
+		context.Background(), req,
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("want error for missing fields")
+	}
+}
+
+func TestPortalTools_ContactFormProperties(t *testing.T) {
+	for _, tool := range []mcp.Tool{
+		createPortalTool(),
+		updatePortalTool(),
+	} {
+		for _, name := range []string{
+			"contact_form_url",
+			"contact_form_width",
+			"contact_form_height",
+			"saml_home_folder",
+			"restricted_saml_home_folder",
+		} {
+			_, ok := tool.InputSchema.Properties[name]
+			if !ok {
+				t.Errorf("%s: want %s property",
+					tool.Name, name,
+				)
+			}
+		}
 	}
 }

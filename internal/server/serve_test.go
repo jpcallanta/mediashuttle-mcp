@@ -200,7 +200,17 @@ func TestStreamableHTTPServer_ListTools(t *testing.T) {
 		"list_portal_storage",
 		"assign_portal_storage",
 		"list_storage",
+		"create_storage",
 		"get_storage",
+		"create_package",
+		"get_package",
+		"list_package_files",
+		"add_package_files",
+		"list_package_events",
+		"create_package_token",
+		"create_portal_subscription",
+		"list_portal_subscriptions",
+		"delete_portal_subscription",
 		"list_transfers",
 	}
 
@@ -357,11 +367,11 @@ func TestStreamableHTTPServer_MultipleSessions(t *testing.T) {
 		return len(listResp.Result.Tools)
 	}
 
-	if n := listCount(sid1); n != 13 {
-		t.Errorf("session 1: want 13, got %d", n)
+	if n := listCount(sid1); n != 23 {
+		t.Errorf("session 1: want 23, got %d", n)
 	}
-	if n := listCount(sid2); n != 13 {
-		t.Errorf("session 2: want 13, got %d", n)
+	if n := listCount(sid2); n != 23 {
+		t.Errorf("session 2: want 23, got %d", n)
 	}
 }
 
